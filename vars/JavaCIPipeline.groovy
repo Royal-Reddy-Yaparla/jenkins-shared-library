@@ -61,40 +61,40 @@ def call(Map configMap){
                     }
                 }
                 parallel{ 
-                    // stage('Check Dependabot Alerts') {
-                    //     environment { 
-                    //         GITHUB_TOKEN = credentials('dependabot-token')
-                    //     }
-                    //     steps {
-                    //         script {
-                    //             // Fetch alerts from GitHub
-                    //             def response = sh(
-                    //                 script: """
-                    //                     curl -s -H "Accept: application/vnd.github+json" \
-                    //                         -H "Authorization: token ${GITHUB_TOKEN}" \
-                    //                         https://api.github.com/repos/${REPO}/dependabot/alerts
-                    //                 """,
-                    //                 returnStdout: true
-                    //             ).trim()
+                    stage('Check Dependabot Alerts') {
+                        environment { 
+                            GITHUB_TOKEN = credentials('dependabot-token')
+                        }
+                        steps {
+                            script {
+                                // Fetch alerts from GitHub
+                                def response = sh(
+                                    script: """
+                                        curl -s -H "Accept: application/vnd.github+json" \
+                                            -H "Authorization: token ${GITHUB_TOKEN}" \
+                                            https://api.github.com/repos/${REPO}/dependabot/alerts
+                                    """,
+                                    returnStdout: true
+                                ).trim()
             
-                    //             // Parse JSON
-                    //             def json = readJSON text: response
+                                // Parse JSON
+                                def json = readJSON text: response
             
-                    //             // Filter alerts by severity
-                    //             def criticalOrHigh = json.findAll { alert ->
-                    //                 def severity = alert?.security_advisory?.severity?.toLowerCase()
-                    //                 def state = alert?.state?.toLowerCase()
-                    //                 return (state == "open" && (severity == "critical" || severity == "high"))
-                    //             }
+                                // Filter alerts by severity
+                                def criticalOrHigh = json.findAll { alert ->
+                                    def severity = alert?.security_advisory?.severity?.toLowerCase()
+                                    def state = alert?.state?.toLowerCase()
+                                    return (state == "open" && (severity == "critical" || severity == "high"))
+                                }
             
-                    //             if (criticalOrHigh.size() > 0) {
-                    //                 error " Found ${criticalOrHigh.size()} HIGH/CRITICAL Dependabot alerts. Failing pipeline!"
-                    //             } else {
-                    //                 echo " No HIGH/CRITICAL Dependabot alerts found."
-                    //             }
-                    //         }
-                    //     }
-                    // }
+                                if (criticalOrHigh.size() > 0) {
+                                    error " Found ${criticalOrHigh.size()} HIGH/CRITICAL Dependabot alerts. Failing pipeline!"
+                                } else {
+                                    echo " No HIGH/CRITICAL Dependabot alerts found."
+                                }
+                            }
+                        }
+                    }
                     stage('Unit Testing') {
                         steps {
                             script {
@@ -106,38 +106,38 @@ def call(Map configMap){
                             }
                         }
                     }
-                    // stage('Sonar Scan') {
-                    //     environment {
-                    //         scannerHome = tool 'sonar-7.2'
-                    //     }
-                    //     steps {
-                    //         script {
-                    //             withSonarQubeEnv('sonar-7.2') {
-                    //                 sh """
-                    //                     cd ${env.WORKSPACE}
-                    //                     echo ${env.WORKSPACE}
-                    //                     ${env.scannerHome}/bin/sonar-scanner
-                    //                 """
-                    //             }
-                    //         }
-                    //     }
-                    // }
+                    stage('Sonar Scan') {
+                        environment {
+                            scannerHome = tool 'sonar-7.2'
+                        }
+                        steps {
+                            script {
+                                withSonarQubeEnv('sonar-7.2') {
+                                    sh """
+                                        cd ${env.WORKSPACE}
+                                        echo ${env.WORKSPACE}
+                                        ${env.scannerHome}/bin/sonar-scanner
+                                    """
+                                }
+                            }
+                        }
+                    }
                     
                 }
             } 
-            // stage("Quality Gate") {
-            //     when {
-            //         anyOf {
-            //             branch pattern: "feature/.*", comparator: "REGEXP"
-            //             branch "develop"
-            //         }
-            //     }
-            //     steps {
-            //             timeout(time: 1, unit: 'HOURS') {
-            //             waitForQualityGate abortPipeline: true 
-            //         }
-            //     }
-            // }
+            stage("Quality Gate") {
+                when {
+                    anyOf {
+                        branch pattern: "feature/.*", comparator: "REGEXP"
+                        branch "develop"
+                    }
+                }
+                steps {
+                        timeout(time: 1, unit: 'HOURS') {
+                        waitForQualityGate abortPipeline: true 
+                    }
+                }
+            }
             stage('containerization') {
                 when { branch pattern: "develop" }
                 steps {
@@ -154,41 +154,41 @@ def call(Map configMap){
                     }
                 }
             }
-            // stage('Check Scan Results') {
-            //         when { branch pattern: "develop" }
-            //         steps {
-            //             script {
-            //                 withAWS(credentials: 'aws-authentication', region: 'ap-south-1') {
-            //                 // Fetch scan findings
-            //                     def findings = sh(
-            //                         script: """
-            //                             aws ecr describe-image-scan-findings \
-            //                             --repository-name ${PROJECT}/${COMPONENT} \
-            //                             --image-id imageTag=${APP_VERSION} \
-            //                             --region ${REGION} \
-            //                             --output json
-            //                         """,
-            //                         returnStdout: true
-            //                     ).trim()
+            stage('Check Scan Results') {
+                    when { branch pattern: "develop" }
+                    steps {
+                        script {
+                            withAWS(credentials: 'aws-authentication', region: 'ap-south-1') {
+                            // Fetch scan findings
+                                def findings = sh(
+                                    script: """
+                                        aws ecr describe-image-scan-findings \
+                                        --repository-name ${PROJECT}/${COMPONENT} \
+                                        --image-id imageTag=${APP_VERSION} \
+                                        --region ${REGION} \
+                                        --output json
+                                    """,
+                                    returnStdout: true
+                                ).trim()
 
-            //                     // Parse JSON
-            //                     def json = readJSON text: findings
+                                // Parse JSON
+                                def json = readJSON text: findings
 
-            //                     def highCritical = json.imageScanFindings.findings.findAll {
-            //                         it.severity == "HIGH" || it.severity == "CRITICAL"
-            //                     }
+                                def highCritical = json.imageScanFindings.findings.findAll {
+                                    it.severity == "HIGH" || it.severity == "CRITICAL"
+                                }
 
-            //                     if (highCritical.size() > 0) {
-            //                         echo " Found ${highCritical.size()} HIGH/CRITICAL vulnerabilities!"
-            //                         currentBuild.result = 'FAILURE'
-            //                         error("Build failed due to vulnerabilities")
-            //                     } else {
-            //                         echo " No HIGH/CRITICAL vulnerabilities found."
-            //                 }
-            //             }
-            //         }
-            //     }
-            // }
+                                if (highCritical.size() > 0) {
+                                    echo " Found ${highCritical.size()} HIGH/CRITICAL vulnerabilities!"
+                                    currentBuild.result = 'FAILURE'
+                                    error("Build failed due to vulnerabilities")
+                                } else {
+                                    echo " No HIGH/CRITICAL vulnerabilities found."
+                            }
+                        }
+                    }
+                }
+            }
             stage('Deploy to Dev') {
                 when {
                     allOf {
